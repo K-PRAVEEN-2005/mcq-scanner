@@ -12,7 +12,7 @@ video{width:100%;max-height:55vh;object-fit:cover;background:#000;border-radius:
 <p id="s">Starting camera…</p>
 <div id="out"></div>
 <script>
-const MODEL='gemini-3.8-flash';
+const MODEL='gemini-3.5-flash-lite';
 const $=id=>document.getElementById(id),say=t=>$('s').textContent=t;
 let key='',busy=false,prev,sent,pause=0;
 try{key=localStorage.getItem('gkey')||''}catch(e){}
@@ -22,17 +22,17 @@ const sig=()=>frame(32).getContext('2d').getImageData(0,0,32,32).data;
 const diff=(a,b)=>{if(!a||!b)return 255;let d=0;for(let i=0;i<a.length;i+=4)d+=Math.abs(a[i+1]-b[i+1]);return d/(a.length/4)};
 function add(p,text,cls){const d=document.createElement('div');d.className=cls||'';d.textContent=text;p.append(d)}
 async function solve(){
- busy=true;say('Reading…');
+ busy=true;let n=0;say('v3 Reading… 0s');const t=setInterval(()=>say('v3 Reading… '+(++n)+'s'),1000);
  try{
   const data=frame(Math.min(1024,$('v').videoWidth)).toDataURL('image/jpeg',.85).split(',')[1];
   const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent',{method:'POST',signal:AbortSignal.timeout(30000),headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{inline_data:{mime_type:'image/jpeg',data}},{text:'Read and solve every complete multiple-choice question in this photo. Reply as JSON: {"questions":[{"question":"","options":[""],"answer":0,"why":"one sentence"}]}. answer is the index of the correct option. Never invent unreadable text; return an empty list instead.'}]}],generationConfig:{responseMimeType:'application/json',thinkingConfig:{thinkingLevel:'low'}}})});
   const j=await res.json();
-  if(res.status===429){say('Free limit reached. Waiting 1 minute. If this repeats, try again tomorrow.');pause=Date.now()+60000;sent=null;busy=false;return}
+  if(res.status===429){say('Free limit reached. Waiting 1 minute. If this repeats, try again tomorrow.');pause=Date.now()+60000;sent=null;busy=false;clearInterval(t);return}
   if(!res.ok)throw Error(j.error?.message||res.status);
-  const list=JSON.parse(j.candidates[0].content.parts.map(p=>p.text||'').join('')).questions||[];
+  clearInterval(t);const list=JSON.parse(j.candidates[0].content.parts.map(p=>p.text||'').join('')).questions||[];
   for(const q of list){const card=document.createElement('div');card.className='q';add(card,q.question);q.options.forEach((o,i)=>add(card,o+(i===q.answer?' ✓':''),i===q.answer?'r':''));add(card,q.why);$('out').prepend(card)}
   say(list.length?'Done. Show the next question.':'No complete question seen. Move closer.');
- }catch(e){say(e.name==='TimeoutError'?'Took over 30 seconds. Check your internet. Retrying shortly.':'Error: '+e.message);sent=null;pause=Date.now()+15000}
+ }catch(e){clearInterval(t);say(e.name==='TimeoutError'?'Took over 30 seconds. Check your internet. Retrying shortly.':'Error: '+e.message);sent=null;pause=Date.now()+15000}
  busy=false;
 }
 function tick(){
