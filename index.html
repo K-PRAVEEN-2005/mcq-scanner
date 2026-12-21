@@ -27,6 +27,7 @@ async function solve(){
   const data=frame(Math.min(1280,$('v').videoWidth)).toDataURL('image/jpeg',.85).split(',')[1];
   const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{inline_data:{mime_type:'image/jpeg',data}},{text:'Read and solve every complete multiple-choice question in this photo. Reply as JSON: {"questions":[{"question":"","options":[""],"answer":0,"why":"one sentence"}]}. answer is the index of the correct option. Never invent unreadable text; return an empty list instead.'}]}],generationConfig:{responseMimeType:'application/json'}})});
   const j=await res.json();
+  if(res.status===429){say('Free limit reached. Waiting 1 minute. If this repeats, try again tomorrow.');pause=Date.now()+60000;sent=null;busy=false;return}
   if(!res.ok)throw Error(j.error?.message||res.status);
   const list=JSON.parse(j.candidates[0].content.parts.map(p=>p.text||'').join('')).questions||[];
   for(const q of list){const card=document.createElement('div');card.className='q';add(card,q.question);q.options.forEach((o,i)=>add(card,o+(i===q.answer?' ✓':''),i===q.answer?'r':''));add(card,q.why);$('out').prepend(card)}
@@ -37,7 +38,7 @@ async function solve(){
 function tick(){
  if(busy||!key||!$('v').videoWidth||Date.now()<pause)return;
  const now=sig(),still=diff(now,prev)<6;prev=now;
- if(still&&diff(now,sent)>14){sent=now;solve()}
+ if(still&&diff(now,sent)>14){sent=now;pause=Date.now()+7000;solve()}
 }
 (async()=>{
  if(!key)askKey();
